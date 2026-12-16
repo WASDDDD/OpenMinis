@@ -536,11 +536,22 @@ final class PurgeStore: ObservableObject {
     private static let bundledSkillDirectoryName = "PurgeSkills"
 
     private func bundledSkillFiles() -> [URL] {
-        guard let dir = Bundle.main.url(forResource: Self.bundledSkillDirectoryName, withExtension: nil),
-              let files = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) else {
-            return []
+        var candidates: [URL] = []
+        if let dir = Bundle.main.url(forResource: Self.bundledSkillDirectoryName, withExtension: nil) {
+            candidates.append(dir)
         }
-        return files.filter { $0.pathExtension.lowercased() == "md" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+        if let res = Bundle.main.resourceURL {
+            candidates.append(res.appendingPathComponent(Self.bundledSkillDirectoryName, isDirectory: true))
+        }
+        for dir in candidates {
+            if let files = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) {
+                let md = files.filter { $0.pathExtension.lowercased() == "md" }
+                if !md.isEmpty {
+                    return md.sorted { $0.lastPathComponent < $1.lastPathComponent }
+                }
+            }
+        }
+        return []
     }
 
     var bundledSkillTotalCount: Int { bundledSkillFiles().count }
