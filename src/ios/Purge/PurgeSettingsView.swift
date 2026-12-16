@@ -49,7 +49,7 @@ struct PurgeSettingsView: View {
                 let ids = raw.split(whereSeparator: { $0 == "," || $0 == "，" || $0 == "\n" || $0 == " " })
                     .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
                     .filter { !$0.isEmpty }
-                store.updateConfig(auditAction: "setting") { $0.excludeSessions = ids }
+                store.updateConfig { $0.excludeSessions = ids }
             }
         )
     }
