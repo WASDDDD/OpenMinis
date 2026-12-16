@@ -1191,7 +1191,10 @@ struct MinisApp: App {
     private static func migrateSharedDirToAppGroup() {
         let fm = FileManager.default
         let library = fm.urls(for: .libraryDirectory, in: .userDomainMask).first!
-        let container = fm.containerURL(forSecurityApplicationGroupIdentifier: "group.com.openminis.app")!
+        // [Purge signing-fix] Same fallback as AppDirectories: no force unwrap when
+        // the signed provisioning profile has no App Groups entitlement.
+        let container = fm.containerURL(forSecurityApplicationGroupIdentifier: "group.com.openminis.app")
+            ?? library.appendingPathComponent("AppGroup", isDirectory: true)
 
         let migrations: [(source: URL, dest: URL, label: String)] = [
             // Legacy Library/MinisChat/shared → new shared

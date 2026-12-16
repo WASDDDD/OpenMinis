@@ -178,7 +178,10 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
+            MARKETING_VERSION=1.17 \
+            CURRENT_PROJECT_VERSION=16 \
             ONLY_ACTIVE_ARCH=NO \
+            SWIFT_COMPILATION_MODE=singlefile \
             build > build/xcodebuild.log 2>&1
           STATUS=$?
           echo "xcodebuild exit=$STATUS"
@@ -197,9 +200,12 @@ jobs:
           BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist" || echo "0")
           rm -rf build/out && mkdir -p build/out/Payload
           cp -R "$APP" build/out/Payload/
-          cd build/out
-          zip -qry "OpenMinis-Purge-${VERSION}(${BUILD})-unsigned.ipa" Payload
-          ls -lh *.ipa
+          (cd build/out && zip -qry "OpenMinis-Purge-${VERSION}(${BUILD})-full-unsigned.ipa" Payload)
+          # Basic package for free Apple ID / limited certificates: main app only,
+          # no app extensions (same idea as upstream's "basic" IPA).
+          rm -rf build/out/Payload/Minis.app/PlugIns
+          (cd build/out && zip -qry "OpenMinis-Purge-${VERSION}(${BUILD})-basic-unsigned.ipa" Payload)
+          ls -lh build/out/*.ipa
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4

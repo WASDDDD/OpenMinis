@@ -28,7 +28,17 @@ enum AppDirectories {
     /// be read or written here.
     static func appGroupContainer(_ groupID: String) -> URL? {
         #if os(iOS)
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID)
+        if let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID) {
+            return url
+        }
+        // [Purge signing-fix] A build signed without the App Groups capability
+        // (free Apple ID, basic p12, some signing tools) gets nil here. Falling
+        // back to a sandbox directory keeps every caller working instead of
+        // crashing on a force unwrap at launch. Cross-process sharing with the
+        // file provider/widget extensions is unavailable in that mode.
+        let fallback = library.appendingPathComponent("AppGroup", isDirectory: true)
+        try? FileManager.default.createDirectory(at: fallback, withIntermediateDirectories: true)
+        return fallback
         #else
         let url = URL(fileURLWithPath: MinisHomeDirectory(), isDirectory: true)
             .appendingPathComponent("AppGroup", isDirectory: true)
