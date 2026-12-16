@@ -378,7 +378,8 @@ struct PurgeBackupsView: View {
                     }
                 }
                 .onDelete { idx in
-                    for i in idx { store.deleteBackup(id: store.backups[i].id) }
+                    let ids = idx.compactMap { $0 < store.backups.count ? store.backups[$0].id : nil }
+                    for id in ids { store.deleteBackup(id: id) }
                 }
             } footer: {
                 Text("每份备份包含 config.json 与 prompt-inject.md。回滚前会自动再快照当前状态；共占用 \(ByteCountFormatter.string(fromByteCount: Int64(store.backupsUsageBytes), countStyle: .file))。点一条备份即可回滚。")
