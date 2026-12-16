@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   deps:
-    runs-on: macos-15-intel
+    runs-on: macos-26-intel
     timeout-minutes: 240
     steps:
       - name: Checkout (with submodules)
@@ -64,6 +64,18 @@ jobs:
             done
           fi
           ls -l /usr/local/opt/llvm/bin/clang /opt/homebrew/opt/llvm/bin/clang 2>/dev/null || true
+          # clang's `-fuse-ld=lld` (used for the iSH guest VDSO) needs an ELF
+          # ld.lld on PATH. The Android NDK bundled on the runner ships one.
+          if ! command -v ld.lld >/dev/null 2>&1; then
+            LLD=$(find "${ANDROID_NDK_HOME:-/Users/runner/Library/Android/sdk/ndk}" \
+                       "${ANDROID_HOME:-/Users/runner/Library/Android/sdk/ndk}" \
+                       /usr/local/lib/android/sdk/ndk -name ld.lld -type f 2>/dev/null | head -1)
+            if [ -n "$LLD" ]; then
+              sudo ln -sf "$LLD" /usr/local/bin/ld.lld
+              echo "ld.lld linked: $LLD"
+            fi
+          fi
+          ld.lld --version 2>/dev/null | head -1 || true
           # The rootfs script only gates on a libarchive file existing; avoid brew.
           if ! ls /usr/lib/libarchive* /usr/local/opt/libarchive/lib/libarchive* >/dev/null 2>&1; then
             sudo mkdir -p /usr/local/opt/libarchive/lib
@@ -132,7 +144,7 @@ jobs:
 
   build:
     needs: deps
-    runs-on: macos-15-intel
+    runs-on: macos-26-intel
     timeout-minutes: 180
     steps:
       - name: Checkout (with submodules)
