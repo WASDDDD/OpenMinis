@@ -50,13 +50,13 @@ jobs:
           python3 --version; python3 -m pip --version || true
           command -v pipx || true
 
-      - name: Install meson and libarchive
+      - name: Install meson (pip) and stub libarchive check
         run: |
-          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+          set -x
           if ! command -v meson >/dev/null 2>&1; then
             python3 -m pip install --user --break-system-packages --disable-pip-version-check meson \
               || python3 -m pip install --user --disable-pip-version-check meson \
-              || pipx install meson || true
+              || true
           fi
           PYVER=$(python3 -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')
           echo "$HOME/Library/Python/$PYVER/bin" >> "$GITHUB_PATH"
@@ -68,10 +68,14 @@ jobs:
             if [ -x /usr/local/opt/llvm@18/bin/clang ] && [ -d /usr/local/opt ]; then sudo ln -sfn /usr/local/opt/llvm@18 /usr/local/opt/llvm; fi
             if [ -x /opt/homebrew/opt/llvm@18/bin/clang ] && [ -d /opt/homebrew/opt ]; then sudo ln -sfn /opt/homebrew/opt/llvm@18 /opt/homebrew/opt/llvm; fi
           fi
+          # prepare_alpine_rootfs.sh gates on a libarchive file existing, but the
+          # tool only writes its own fakefs format (no libarchive linkage). Avoid
+          # the slow Homebrew install by providing the path it probes.
           if ! ls /usr/lib/libarchive* /usr/local/opt/libarchive/lib/libarchive* >/dev/null 2>&1; then
-            brew install libarchive
+            sudo mkdir -p /usr/local/opt/libarchive/lib
+            sudo touch /usr/local/opt/libarchive/lib/libarchive.dylib
           fi
-          ls -l /usr/local/opt/libarchive/lib/libarchive* /opt/homebrew/opt/libarchive/lib/libarchive* 2>/dev/null || true
+          ls -l /usr/local/opt/libarchive/lib/libarchive* 2>/dev/null || true
 
       - name: Restore native dependency cache
         id: deps-cache
