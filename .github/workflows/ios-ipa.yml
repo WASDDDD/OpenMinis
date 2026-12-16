@@ -38,28 +38,40 @@ jobs:
           go-version: '1.26'
           cache: false
 
-      - name: Install minimal native build tools
+      - name: Inspect preinstalled tools
         run: |
-          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
-          command -v ninja || brew install ninja
-          command -v meson || (python3 -m pip install --user meson || pip3 install --user meson || brew install meson)
+          set -x
+          command -v ninja || true; ninja --version || true
+          command -v go || true; go version || true
+          command -v meson || true
+          command -v pkg-config || true; command -v pkgconf || true
+          ls -l /usr/local/opt/llvm@18/bin/clang /opt/homebrew/opt/llvm@18/bin/clang 2>&1 || true
+          ls -l /usr/lib/libarchive* /usr/local/opt/libarchive/lib/* 2>&1 || true
+          python3 --version; python3 -m pip --version || true
+          command -v pipx || true
+
+      - name: Install meson
+        run: |
+          if ! command -v meson >/dev/null 2>&1; then
+            timeout 180 python3 -m pip install --user --break-system-packages --disable-pip-version-check meson               || timeout 180 python3 -m pip install --user --disable-pip-version-check meson               || timeout 180 pipx install meson               || true
+          fi
           PYVER=$(python3 -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')
           echo "$HOME/Library/Python/$PYVER/bin" >> "$GITHUB_PATH"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          # The image ships LLVM 18 as llvm@18; expose it at the path build_ish.sh probes.
+          export PATH="$HOME/Library/Python/$PYVER/bin:$HOME/.local/bin:$PATH"
+          command -v meson && meson --version || echo "meson still missing"
+
+      - name: Prepare optional tool paths
+        run: |
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
           if [ ! -x /usr/local/opt/llvm/bin/clang ] && [ ! -x /opt/homebrew/opt/llvm/bin/clang ]; then
-            LLVM18=$(brew --prefix llvm@18 2>/dev/null || true)
-            if [ -n "$LLVM18" ] && [ -x "$LLVM18/bin/clang" ]; then
-              if [ -d /usr/local/opt ]; then sudo ln -sfn "$LLVM18" /usr/local/opt/llvm; fi
-              if [ -d /opt/homebrew/opt ]; then sudo ln -sfn "$LLVM18" /opt/homebrew/opt/llvm; fi
-            fi
+            if [ -x /usr/local/opt/llvm@18/bin/clang ] && [ -d /usr/local/opt ]; then sudo ln -sfn /usr/local/opt/llvm@18 /usr/local/opt/llvm; fi
+            if [ -x /opt/homebrew/opt/llvm@18/bin/clang ] && [ -d /opt/homebrew/opt ]; then sudo ln -sfn /opt/homebrew/opt/llvm@18 /opt/homebrew/opt/llvm; fi
           fi
           if ! ls /usr/lib/libarchive* /usr/local/opt/libarchive/lib/libarchive* >/dev/null 2>&1; then
-            brew install libarchive
+            timeout 240 brew install libarchive || echo "libarchive install skipped/failed"
           fi
-          command -v go && go version
-          command -v ninja && ninja --version
-          command -v meson && meson --version
+          ls /usr/local/opt/libarchive/lib 2>/dev/null || true
 
       - name: Restore native dependency cache
         id: deps-cache
