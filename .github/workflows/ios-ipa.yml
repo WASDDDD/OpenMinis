@@ -50,11 +50,20 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/Library/Python/$PYVER/bin:$HOME/.local/bin:$PATH"
           command -v meson && meson --version || (echo "meson missing" && exit 1)
-          # LLVM 18 is preinstalled as llvm@18; build_ish.sh probes /usr/local/opt/llvm.
+          # The runner preinstalls LLVM as llvm@18 (macos-15) or llvm@20
+          # (macos-26). build_ish.sh probes /usr/local/opt/llvm, so point it at
+          # whichever llvm@* exists (needed for the lld VDSO link).
           if [ ! -x /usr/local/opt/llvm/bin/clang ] && [ ! -x /opt/homebrew/opt/llvm/bin/clang ]; then
-            if [ -x /usr/local/opt/llvm@18/bin/clang ] && [ -d /usr/local/opt ]; then sudo ln -sfn /usr/local/opt/llvm@18 /usr/local/opt/llvm; fi
-            if [ -x /opt/homebrew/opt/llvm@18/bin/clang ] && [ -d /opt/homebrew/opt ]; then sudo ln -sfn /opt/homebrew/opt/llvm@18 /opt/homebrew/opt/llvm; fi
+            for d in /usr/local/opt/llvm@* /opt/homebrew/opt/llvm@*; do
+              if [ -x "$d/bin/clang" ]; then
+                parent=$(dirname "$d")
+                sudo ln -sfn "$d" "$parent/llvm"
+                echo "LLVM linked: $d -> $parent/llvm"
+                break
+              fi
+            done
           fi
+          ls -l /usr/local/opt/llvm/bin/clang /opt/homebrew/opt/llvm/bin/clang 2>/dev/null || true
           # The rootfs script only gates on a libarchive file existing; avoid brew.
           if ! ls /usr/lib/libarchive* /usr/local/opt/libarchive/lib/libarchive* >/dev/null 2>&1; then
             sudo mkdir -p /usr/local/opt/libarchive/lib
