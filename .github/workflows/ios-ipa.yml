@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   deps:
-    runs-on: macos-26-intel
+    runs-on: macos-15-intel
     timeout-minutes: 240
     steps:
       - name: Checkout (with submodules)
@@ -132,7 +132,7 @@ jobs:
 
   build:
     needs: deps
-    runs-on: macos-26-intel
+    runs-on: macos-15-intel
     timeout-minutes: 180
     steps:
       - name: Checkout (with submodules)
