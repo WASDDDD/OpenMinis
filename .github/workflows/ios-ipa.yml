@@ -50,28 +50,28 @@ jobs:
           python3 --version; python3 -m pip --version || true
           command -v pipx || true
 
-      - name: Install meson
+      - name: Install meson and libarchive
         run: |
+          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
           if ! command -v meson >/dev/null 2>&1; then
-            timeout 180 python3 -m pip install --user --break-system-packages --disable-pip-version-check meson               || timeout 180 python3 -m pip install --user --disable-pip-version-check meson               || timeout 180 pipx install meson               || true
+            python3 -m pip install --user --break-system-packages --disable-pip-version-check meson \
+              || python3 -m pip install --user --disable-pip-version-check meson \
+              || pipx install meson || true
           fi
           PYVER=$(python3 -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')
           echo "$HOME/Library/Python/$PYVER/bin" >> "$GITHUB_PATH"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/Library/Python/$PYVER/bin:$HOME/.local/bin:$PATH"
-          command -v meson && meson --version || echo "meson still missing"
-
-      - name: Prepare optional tool paths
-        run: |
-          export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
+          command -v meson && meson --version || (echo "meson missing" && exit 1)
+          # LLVM 18 is preinstalled on Intel images as llvm@18; build_ish.sh probes /usr/local/opt/llvm.
           if [ ! -x /usr/local/opt/llvm/bin/clang ] && [ ! -x /opt/homebrew/opt/llvm/bin/clang ]; then
             if [ -x /usr/local/opt/llvm@18/bin/clang ] && [ -d /usr/local/opt ]; then sudo ln -sfn /usr/local/opt/llvm@18 /usr/local/opt/llvm; fi
             if [ -x /opt/homebrew/opt/llvm@18/bin/clang ] && [ -d /opt/homebrew/opt ]; then sudo ln -sfn /opt/homebrew/opt/llvm@18 /opt/homebrew/opt/llvm; fi
           fi
           if ! ls /usr/lib/libarchive* /usr/local/opt/libarchive/lib/libarchive* >/dev/null 2>&1; then
-            timeout 240 brew install libarchive || echo "libarchive install skipped/failed"
+            brew install libarchive
           fi
-          ls /usr/local/opt/libarchive/lib 2>/dev/null || true
+          ls -l /usr/local/opt/libarchive/lib/libarchive* /opt/homebrew/opt/libarchive/lib/libarchive* 2>/dev/null || true
 
       - name: Restore native dependency cache
         id: deps-cache
