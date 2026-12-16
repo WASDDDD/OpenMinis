@@ -8,16 +8,15 @@ on:
       - '.github/workflows/ios-ipa.yml'
       - 'src/ios/**'
       - 'deps/**'
-      - 'dsh-purge/**'
 
 concurrency:
   group: ios-ipa-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build:
+  deps:
     runs-on: macos-15-intel
-    timeout-minutes: 360
+    timeout-minutes: 240
     steps:
       - name: Checkout (with submodules)
         uses: actions/checkout@v4
@@ -38,19 +37,7 @@ jobs:
           go-version: '1.26'
           cache: false
 
-      - name: Inspect preinstalled tools
-        run: |
-          set -x
-          command -v ninja || true; ninja --version || true
-          command -v go || true; go version || true
-          command -v meson || true
-          command -v pkg-config || true; command -v pkgconf || true
-          ls -l /usr/local/opt/llvm@18/bin/clang /opt/homebrew/opt/llvm@18/bin/clang 2>&1 || true
-          ls -l /usr/lib/libarchive* /usr/local/opt/libarchive/lib/* 2>&1 || true
-          python3 --version; python3 -m pip --version || true
-          command -v pipx || true
-
-      - name: Install meson (pip) and stub libarchive check
+      - name: Install meson and prepare tool paths
         run: |
           set -x
           if ! command -v meson >/dev/null 2>&1; then
@@ -63,19 +50,18 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           export PATH="$HOME/Library/Python/$PYVER/bin:$HOME/.local/bin:$PATH"
           command -v meson && meson --version || (echo "meson missing" && exit 1)
-          # LLVM 18 is preinstalled on Intel images as llvm@18; build_ish.sh probes /usr/local/opt/llvm.
+          # LLVM 18 is preinstalled as llvm@18; build_ish.sh probes /usr/local/opt/llvm.
           if [ ! -x /usr/local/opt/llvm/bin/clang ] && [ ! -x /opt/homebrew/opt/llvm/bin/clang ]; then
             if [ -x /usr/local/opt/llvm@18/bin/clang ] && [ -d /usr/local/opt ]; then sudo ln -sfn /usr/local/opt/llvm@18 /usr/local/opt/llvm; fi
             if [ -x /opt/homebrew/opt/llvm@18/bin/clang ] && [ -d /opt/homebrew/opt ]; then sudo ln -sfn /opt/homebrew/opt/llvm@18 /opt/homebrew/opt/llvm; fi
           fi
-          # prepare_alpine_rootfs.sh gates on a libarchive file existing, but the
-          # tool only writes its own fakefs format (no libarchive linkage). Avoid
-          # the slow Homebrew install by providing the path it probes.
+          # The rootfs script only gates on a libarchive file existing; avoid brew.
           if ! ls /usr/lib/libarchive* /usr/local/opt/libarchive/lib/libarchive* >/dev/null 2>&1; then
             sudo mkdir -p /usr/local/opt/libarchive/lib
             sudo touch /usr/local/opt/libarchive/lib/libarchive.dylib
           fi
-          ls -l /usr/local/opt/libarchive/lib/libarchive* 2>/dev/null || true
+          command -v ninja && ninja --version || true
+          command -v go && go version || true
 
       - name: Restore native dependency cache
         id: deps-cache
@@ -91,32 +77,19 @@ jobs:
             deps/ish/build-native
             deps/build
             deps/ffmpeg-6.1.2/build-ios
-          save-always: true
-          key: openminis-ios-deps-v2-${{ runner.arch }}-${{ hashFiles('deps/build_lame.sh', 'deps/build_ffmpeg.sh', 'deps/build_ish.sh', 'deps/prepare_alpine_rootfs.sh', 'deps/build_rclone_ios.sh', 'deps/rclone-mobile/go.mod', 'deps/rclone-mobile/go.sum') }}
+          key: openminis-ios-deps-v3-${{ runner.arch }}-${{ hashFiles('deps/build_lame.sh', 'deps/build_ffmpeg.sh', 'deps/build_ish.sh', 'deps/prepare_alpine_rootfs.sh', 'deps/build_rclone_ios.sh', 'deps/rclone-mobile/go.mod', 'deps/rclone-mobile/go.sum') }}
 
       - name: Build LAME
         run: |
-          if [ ! -f deps/lame-build/lib/libmp3lame.a ]; then
-            ./deps/build_lame.sh
-          else
-            echo "LAME already cached"
-          fi
+          if [ ! -f deps/lame-build/lib/libmp3lame.a ]; then ./deps/build_lame.sh; else echo "LAME cached"; fi
 
       - name: Build FFmpeg
         run: |
-          if [ ! -d deps/frameworks/FFmpeg.xcframework ]; then
-            ./deps/build_ffmpeg.sh
-          else
-            echo "FFmpeg already cached"
-          fi
+          if [ ! -d deps/frameworks/FFmpeg.xcframework ]; then ./deps/build_ffmpeg.sh; else echo "FFmpeg cached"; fi
 
       - name: Build iSH
         run: |
-          if [ ! -f deps/libs/libish.a ]; then
-            ./deps/build_ish.sh
-          else
-            echo "iSH already cached"
-          fi
+          if [ ! -f deps/libs/libish.a ]; then ./deps/build_ish.sh; else echo "iSH cached"; fi
 
       - name: Prepare Alpine rootfs
         run: |
@@ -135,17 +108,57 @@ jobs:
               cp "$SRC" deps/resources/alpine-rootfs.zip
             fi
           else
-            echo "Alpine rootfs already cached"
+            echo "Alpine rootfs cached"
           fi
           ls -lh deps/resources/alpine-rootfs.zip
 
       - name: Build rclone xcframework
         run: |
-          if [ ! -d deps/frameworks/Rclone.xcframework ]; then
-            ./deps/build_rclone_ios.sh
-          else
-            echo "Rclone already cached"
-          fi
+          if [ ! -d deps/frameworks/Rclone.xcframework ]; then ./deps/build_rclone_ios.sh; else echo "Rclone cached"; fi
+
+      - name: Verify dependency outputs
+        run: |
+          ls -lh deps/libs/libish.a deps/resources/alpine-rootfs.zip
+          ls -d deps/frameworks/FFmpeg.xcframework deps/frameworks/Rclone.xcframework
+
+  build:
+    needs: deps
+    runs-on: macos-15-intel
+    timeout-minutes: 180
+    steps:
+      - name: Checkout (with submodules)
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Show Xcode versions
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Restore native dependency cache
+        id: deps-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            deps/lame-build
+            deps/frameworks
+            deps/libs
+            deps/include
+            deps/resources
+            deps/ish/build-ios
+            deps/ish/build-native
+            deps/build
+            deps/ffmpeg-6.1.2/build-ios
+          key: openminis-ios-deps-v3-${{ runner.arch }}-${{ hashFiles('deps/build_lame.sh', 'deps/build_ffmpeg.sh', 'deps/build_ish.sh', 'deps/prepare_alpine_rootfs.sh', 'deps/build_rclone_ios.sh', 'deps/rclone-mobile/go.mod', 'deps/rclone-mobile/go.sum') }}
+
+      - name: Verify dependencies present
+        run: |
+          ls -lh deps/libs/libish.a deps/resources/alpine-rootfs.zip
+          ls -d deps/frameworks/FFmpeg.xcframework deps/frameworks/Rclone.xcframework
 
       - name: Prepare provider customization config
         run: |
@@ -153,7 +166,8 @@ jobs:
 
       - name: Build Minis app (unsigned)
         run: |
-          set -o pipefail
+          mkdir -p build
+          set +e
           xcodebuild \
             -project src/ios/Minis.xcodeproj \
             -scheme Minis \
@@ -165,7 +179,11 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             ONLY_ACTIVE_ARCH=NO \
-            build 2>&1 | tee build/xcodebuild.log | tail -120
+            build > build/xcodebuild.log 2>&1
+          STATUS=$?
+          echo "xcodebuild exit=$STATUS"
+          tail -250 build/xcodebuild.log || true
+          exit $STATUS
 
       - name: Package unsigned IPA
         run: |
