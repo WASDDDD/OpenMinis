@@ -670,6 +670,7 @@
 		RCL000119 /* BackupHistoryDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = RCL000219 /* BackupHistoryDetailView.swift */; };
 		RCL000120 /* BackupCategoryIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = RCL000220 /* BackupCategoryIcon.swift */; };
 		RCL000121 /* BackupHUD.swift in Sources */ = {isa = PBXBuildFile; fileRef = RCL000221 /* BackupHUD.swift */; };
+		E5PURGEBFIL00000000000A1 /* PurgeSkills in Resources */ = {isa = PBXBuildFile; fileRef = E5PURGEFREF00000000000A1 /* PurgeSkills */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -1550,6 +1551,7 @@
 		RCL000219 /* BackupHistoryDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupHistoryDetailView.swift; sourceTree = "<group>"; };
 		RCL000220 /* BackupCategoryIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupCategoryIcon.swift; sourceTree = "<group>"; };
 		RCL000221 /* BackupHUD.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupHUD.swift; sourceTree = "<group>"; };
+		E5PURGEFREF00000000000A1 /* PurgeSkills */ = {isa = PBXFileReference; lastKnownFileType = folder; path = PurgeSkills; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -1575,6 +1577,7 @@
 		E5NET0SYNC000000000000A1 /* Network */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Network; sourceTree = "<group>"; };
 		E5TH00012 /* MinisTestHost */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = MinisTestHost; sourceTree = "<group>"; };
 		E5V3SYNC00000000000000A1 /* CollectionViewMessageListV3 */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = CollectionViewMessageListV3; sourceTree = "<group>"; };
+		E5PURGESYNC00000000000A1 /* Purge */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = Purge; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1837,6 +1840,8 @@
 				E51000033 /* Preview Content */,
 				AA71B0212F44BEB200A28A5E /* Launch Screen.storyboard */,
 				AA26BD002F2E5F0A00AECF2D /* MinisApp-Bridging-Header.h */,
+				E5PURGESYNC00000000000A1 /* Purge */,
+				E5PURGEFREF00000000000A1 /* PurgeSkills */,
 			);
 			name = Minis;
 			sourceTree = "<group>";
@@ -2951,6 +2956,7 @@
 				E5MDSYNC00000000000000A1 /* Markdown */,
 				E5NET0SYNC000000000000A1 /* Network */,
 				E5V3SYNC00000000000000A1 /* CollectionViewMessageListV3 */,
+				E5PURGESYNC00000000000A1 /* Purge */,
 			);
 			name = Minis;
 			packageProductDependencies = (
@@ -3144,6 +3150,7 @@
 				E5A000A01 /* AOJITRestore in Resources */,
 				E5U000002 /* KaTeX in Resources */,
 				E5V000002 /* AlternateIcons in Resources */,
+				E5PURGEBFIL00000000000A1 /* PurgeSkills in Resources */,
 				AA71B0222F44BEB200A28A5E /* Launch Screen.storyboard in Resources */,
 				E51000003 /* Assets.xcassets in Resources */,
 				E5PV00001 /* PrivacyInfo.xcprivacy in Resources */,

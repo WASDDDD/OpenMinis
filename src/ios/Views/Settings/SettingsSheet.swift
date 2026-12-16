@@ -202,6 +202,19 @@ struct SettingsSheet: View {
                                 .background(.green, in: Circle())
                         }
                     }
+                    NavigationLink {
+                        PurgeSettingsView()
+                    } label: {
+                        Label {
+                            Text("Purge")
+                        } icon: {
+                            Image(systemName: "flame.fill")
+                                .font(.system(size: 9))
+                                .foregroundStyle(.white)
+                                .frame(width: 21, height: 21)
+                                .background(.red, in: Circle())
+                        }
+                    }
                 }
 
                 Section("Storage") {

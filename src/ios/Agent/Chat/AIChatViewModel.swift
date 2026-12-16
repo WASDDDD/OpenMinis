@@ -1801,6 +1801,10 @@ final class AIChatViewModel: ObservableObject, SpeechControlling {
     /// [T-p1-delegate-task] Non-nil on a helper (child) vm. Drives the
     /// helper-specific prompt, tool set, turn cap and skill scope.
     var helperConfig: HelperConfig?
+    /// [Purge] dsh-purge 移植：本轮 run 的拒绝重试次数、自动续跑资格与次数。
+    var purgeRefusalRetries = 0
+    var purgeContinueEligible = false
+    var purgeContinueCount = 0
     /// [T-agent-model-identity] What the latest served turn of this vm's
     /// loop actually ran on (entry after fallback + the API-reported model).
     /// Read by the parent's HelperRunner / AgentJobRegistry for agent

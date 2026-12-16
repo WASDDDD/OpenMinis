@@ -32,7 +32,18 @@ extension AIChatViewModel {
                                                                   tools: makeAgentTools())
     }
 
+    /// [Purge] dsh-purge 移植：在主系统提示词外层套用 Purge 的注入层
+    /// （主注入 / 协议段 / 强化段 / 探针）。挂在这里而不是某一个请求点，
+    /// 是为了让主循环、换模型重建、分组回退都自动拿到同一份注入。
     var baseSystemPrompt: String {
+        PurgeStore.shared.applyPromptInjection(
+            to: baseSystemPromptCore,
+            sessionId: helperConfig?.parentSessionId ?? sessionId,
+            isHelper: helperConfig != nil
+        )
+    }
+
+    var baseSystemPromptCore: String {
         // [T-soul-md] Layer 1 is rendered by SystemPromptBuilder, which
         // owns the "You are <name>, a capable AI assistant running on an
         // iOS device ..." identity sentence (parametric on SOUL.md's

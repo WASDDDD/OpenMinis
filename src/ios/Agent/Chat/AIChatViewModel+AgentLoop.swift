@@ -587,6 +587,9 @@ extension AIChatViewModel {
         // [T-ios-dsml-leak] Resends spent on DeepSeek tool calls that leaked
         // into the reasoning channel (see DsmlLeak). Per run, as on Android.
         var dsmlLeakRetries = 0
+        // [Purge] dsh-purge 移植：每轮 run 重置拒绝重试次数；自动续跑资格由停止原因分支设置。
+        purgeRefusalRetries = 0
+        purgeContinueEligible = false
         loopLabel: while turnCount < turnCap {
             defer { turnCount += 1 }
             // [T-ios-switch-model-next-request] The user picked another model
@@ -1925,6 +1928,30 @@ extension AIChatViewModel {
             guard !toolEntries.isEmpty else {
                 logger.info("Agent loop ending — no tool calls. stopReason=\(String(describing: stopReason))")
 
+                // [Purge] 拒绝重试（dsh-purge refusal-retry）：检测到推脱/半推脱时，
+                // 撤回本次未提交的回复，往系统提示词尾部追加一条升级 nudge 后重发。
+                // 重发复用同一个气泡与 msgIdx，和下面的 dsml-leak 重试同一机制。
+                if PurgeStore.shared.config.enabled, PurgeStore.shared.config.refusalRetry,
+                   !self.userDidCancel,
+                   PurgeStore.shared.shouldInject(sessionId: helperConfig?.parentSessionId ?? sessionId, isHelper: helperConfig != nil),
+                   let nudge = PurgeStore.shared.refusalNudge(for: assistantText,
+                                                              attempt: self.purgeRefusalRetries,
+                                                              hardRefusal: stopReason == .refusal) {
+                    self.purgeRefusalRetries += 1
+                    PurgeStore.shared.audit("refusal_retry", "attempt=\(self.purgeRefusalRetries)/\(PurgeStore.shared.config.refusalMax) stop=\(String(describing: stopReason))")
+                    Self.clearUncommittedStreamTail(messages[msgIdx], committedBlockCount: prevCommittedBlockCount)
+                    committedBlockCount = prevCommittedBlockCount
+                    self.committedBlockCount = committedBlockCount
+                    if assistantAgentIdx < agentHistory.count {
+                        agentHistory.remove(at: assistantAgentIdx)
+                    }
+                    userSystemPrompt += nudge
+                    canResume = false
+                    messages[msgIdx].isAwaitingModelResponse = true
+                    logger.warning("[Purge] refusal detected — retry \(self.purgeRefusalRetries)/\(PurgeStore.shared.config.refusalMax) with system-tail nudge")
+                    continue loopLabel
+                }
+
                 // [T-ios-dsml-leak] DeepSeek wrote its tool call while still
                 // thinking: the markup and the argument body landed in
                 // reasoning_content, tool_calls is empty and the turn "stopped".
@@ -2002,10 +2029,12 @@ extension AIChatViewModel {
                         messages[msgIdx].error = AppLocalized("The connection dropped — this reply may be incomplete. Tap Resume to continue.")
                     }
                     canResume = true
+                    self.purgeContinueEligible = true
                 } else if stopReason == .maxTokens {
                     logger.warning("Agent loop ended at max_tokens with no tool calls")
                     messages[msgIdx].error = AppLocalized("Response truncated (max tokens reached)")
                     canResume = true
+                    self.purgeContinueEligible = true
                 } else if stopReason == .refusal {
                     // [T-ios-fable5-empty-response] Anthropic safety classifier declined the
                     // request (HTTP 200, stop_reason="refusal", input tokens billed, empty

@@ -53,6 +53,9 @@ extension AIChatViewModel {
         // flag can never leak from a retried turn into the next fresh one and
         // suppress a focus the user does want.
         turnStartedByRetry = false
+        // [Purge] dsh-purge 移植：新的用户消息重置自动续跑计数。
+        purgeContinueCount = 0
+        purgeContinueEligible = false
 
         // [T-ios-photo-pick-placeholder] Drop any non-ready attachments (failed
         // photo loads, or a stray still-loading placeholder) so only fully-loaded
@@ -659,6 +662,7 @@ extension AIChatViewModel {
             self.playCompletionHaptic()
             self.isProcessing = false
             self.endBackgroundProcessing()
+            self.purgeMaybeAutoContinue()  // [Purge] 断流/截断后的自动续跑
         }
     }
 
@@ -1004,6 +1008,7 @@ extension AIChatViewModel {
             self.playCompletionHaptic()
             self.isProcessing = false
             self.endBackgroundProcessing()
+            self.purgeMaybeAutoContinue()  // [Purge] 断流/截断后的自动续跑
         }
     }
 
@@ -1108,6 +1113,7 @@ extension AIChatViewModel {
             self.playCompletionHaptic()
             self.isProcessing = false
             self.endBackgroundProcessing()
+            self.purgeMaybeAutoContinue()  // [Purge] 断流/截断后的自动续跑
         }
     }
 

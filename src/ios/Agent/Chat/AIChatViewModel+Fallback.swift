@@ -64,7 +64,7 @@ extension AIChatViewModel {
         // [T-provider-live-check] The entry `currentProvider` was built for,
         // so each attempt can ask whether its provider instance still exists.
         var checkedEntryId = entryId
-        let retryDelays = delays ?? Self.retryDelays
+        let retryDelays = delays ?? PurgeStore.shared.effectiveRetryDelays()  // [Purge] dsh-purge autoRetry/retryMax
         for attempt in (afterAbandoned == nil ? 0 : 1)...retryDelays.count {
             if attempt > 0 {
                 // [T-stop-queued-cancel-error] A stopped turn must not start a
