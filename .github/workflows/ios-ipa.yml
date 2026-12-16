@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 360
     steps:
       - name: Checkout (with submodules)
@@ -121,10 +121,23 @@ jobs:
       - name: Prepare Alpine rootfs
         run: |
           if [ ! -f deps/resources/alpine-rootfs.zip ]; then
-            ./deps/prepare_alpine_rootfs.sh
+            if ./deps/prepare_alpine_rootfs.sh; then
+              echo "rootfs built locally"
+            else
+              echo "::warning::native fakefsify build failed on this host; extracting alpine-rootfs.zip from upstream release IPA"
+              rm -rf /tmp/upstream-ipa && mkdir -p /tmp/upstream-ipa
+              curl -fL --retry 3 --connect-timeout 20 -o /tmp/upstream.ipa \
+                "https://github.com/OpenMinis/OpenMinis/releases/download/ios-v1.17-beta-build16/Minis-1.17-16-basic-jit.ipa"
+              unzip -q -o /tmp/upstream.ipa -d /tmp/upstream-ipa
+              SRC=$(find /tmp/upstream-ipa -name alpine-rootfs.zip | head -1)
+              if [ -z "$SRC" ]; then echo "alpine-rootfs.zip not found in upstream IPA"; exit 1; fi
+              mkdir -p deps/resources
+              cp "$SRC" deps/resources/alpine-rootfs.zip
+            fi
           else
             echo "Alpine rootfs already cached"
           fi
+          ls -lh deps/resources/alpine-rootfs.zip
 
       - name: Build rclone xcframework
         run: |
