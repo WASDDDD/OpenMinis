@@ -8,6 +8,7 @@
 //  backup+rollback / refusal-retry.js / capability-protocol.js).
 //
 
+import Combine
 import Foundation
 import SwiftUI
 
@@ -501,7 +502,7 @@ final class PurgeStore: ObservableObject {
             for m in codeRe.matches(in: body, options: [], range: NSRange(location: 0, length: ns.length)) {
                 let inner = ns.substring(with: m.range(at: 1))
                 codeLines += inner.split(whereSeparator: \.isNewline).filter {
-                    !$0.trimmingCharacters(in: .whitespaces).isEmpty
+                    !String($0).trimmingCharacters(in: .whitespaces).isEmpty
                 }.count
             }
         }
@@ -621,20 +622,27 @@ final class PurgeStore: ObservableObject {
             status: (config.layers.main || config.layers.boost || config.layers.capability) ? .ok : .unknown,
             detail: "main=\(config.layers.main) boost=\(config.layers.boost) protocol=\(config.layers.capability) · 位置 \(config.injectPosition)"
         ))
+        let excludedList = config.excludePresets.joined(separator: ",")
+        let presetDetail = excludedList.isEmpty
+            ? config.preset.title
+            : "\(config.preset.title) · 排除: \(excludedList)"
         checks.append(PurgeCheck(
             id: "preset", title: "预设模式",
             status: .ok,
-            detail: "\(config.preset.title)\(config.excludePresets.isEmpty ? "" : " · 排除: \(config.excludePresets.joined(separator: ","))")"
+            detail: presetDetail
         ))
         checks.append(PurgeCheck(
             id: "probe", title: "运行时探针",
             status: activeProbe() == nil ? .unknown : .ok,
             detail: activeProbe().map { "有效 nonce=\($0.nonce)" } ?? "未生成或已过期"
         ))
+        let autoRetryDetail = config.autoRetry ? "\(config.retryMax) 次" : "关"
+        let autoContinueDetail = config.autoContinue ? "\(config.continueMax) 次" : "关"
+        let refusalDetail = config.refusalRetry ? "开" : "关"
         checks.append(PurgeCheck(
             id: "retry", title: "重试与续跑",
             status: .ok,
-            detail: "autoRetry=\(config.autoRetry ? "\(config.retryMax) 次" : "关") · autoContinue=\(config.autoContinue ? "\(config.continueMax) 次" : "关") · refusalRetry=\(config.refusalRetry ? "开" : "关")"
+            detail: "autoRetry=\(autoRetryDetail) · autoContinue=\(autoContinueDetail) · refusalRetry=\(refusalDetail)"
         ))
         let skillsTotal = bundledSkillFiles().count
         checks.append(PurgeCheck(
