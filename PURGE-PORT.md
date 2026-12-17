@@ -38,3 +38,9 @@ OpenMinis 的 Purge 功能移植自 [kingcharleslzy-ai/dsh-purge](https://github
 2. `build`：恢复缓存，`xcodebuild` Release 未签名构建并打包 `Payload/Minis.app` 为 IPA。
 
 Intel 宿主上原生 `fakefsify` 不可用（iSH 的 arm64 gadgets 只匹配 aarch64 宿主），rootfs 步骤失败时会从 OpenMinis 上游 release IPA 提取 `alpine-rootfs.zip` 作为回退。上游源码里的 iOS 27 SDK 接口（`reservedRegions`、`visibilityPriority`、`verticalBarEdge`）在 Xcode 26 工具链下用兼容回退分支编译。
+
+## 闪退修复与 1.17 版本标记
+
+- 修复：部分签名方式没有 App Groups 权限时，`containerURL(forSecurityApplicationGroupIdentifier:)` 返回 nil，1.16 源码里的强制解包会让 App 启动即崩。现在 `AppDirectories.appGroupContainer` 与 `MinisApp.migrateSharedDirToAppGroup` 会回退到沙盒 `Library/AppGroup`。
+- 构建同时产出 `basic`（删掉 `PlugIns` 扩展，推荐自签/免费 Apple ID）与 `full`（含小组件、分享、文件 Provider）两个未签名 IPA。
+- 版本号通过 `MARKETING_VERSION=1.17 CURRENT_PROJECT_VERSION=16` 对齐最新发行号。注意：上游公开 GitHub 源码（main 91901db）仍标记 1.16，1.17 beta 的源码提交尚未推送；本次功能仍基于公开源码。
